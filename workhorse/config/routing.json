@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "limits": {
+    "max_usd_per_day": 0,
+    "max_usd_per_task": 0,
+    "max_depth": 2,
+    "max_retries": 2,
+    "max_minutes": 30
+  },
+  "approval_actions": ["send", "publish", "spend", "delete", "live-system-change"],
+  "cost_classes": {
+    "free": "No marginal cost (self-hosted or open-source model, local script)",
+    "subscription": "Covered by an existing flat subscription or free tier; no per-call bill",
+    "paid": "Per-call API billing. Blocked while max_usd_per_day is 0"
+  },
+  "executors": [
+    {"id": "self", "kind": "self", "cost_class": "subscription", "task_classes": ["intake", "drafting", "summarizing", "planning"], "available": true},
+    {"id": "local-subagent", "kind": "subagent", "cost_class": "subscription", "task_classes": ["drafting", "research", "summarizing", "verification"], "available": true},
+    {"id": "open-source-vps", "kind": "api-worker", "cost_class": "free", "task_classes": ["drafting", "summarizing", "bulk"], "available": false, "note": "Enable once a self-hosted model is running on the VPS"},
+    {"id": "tincan-codex", "kind": "tincan", "cost_class": "subscription", "task_classes": ["code"], "available": false, "note": "v0.2"},
+    {"id": "tincan-gemini", "kind": "tincan", "cost_class": "subscription", "task_classes": ["research", "summarizing"], "available": false, "note": "v0.2+; free tier or subscription only"},
+    {"id": "paid-api-worker", "kind": "api-worker", "cost_class": "paid", "task_classes": ["drafting", "summarizing", "bulk"], "available": false, "note": "Blocked by the $0 cap"}
+  ]
+}
