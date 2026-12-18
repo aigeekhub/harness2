@@ -61,4 +61,4 @@ Rules for switching:
 
 ## Rollback
 
-Tag `workhorse-v0.1` marks the first, version, before the provider layer. Roll back with `git checkout workhorse-v0.1 -- workhorse`.
+Tag `workhorse-v0.1` marks the first version, before the provider layer. Roll back with `git checkout workhorse-v0.1 -- workhorse`.
