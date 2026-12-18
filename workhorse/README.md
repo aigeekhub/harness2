@@ -1,8 +1,8 @@
-# Workhorse Harness v0.1 (Draft)
+# Workhorse Harness v0.1.1 (Draft)
 
-A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gate/router/ledger. Runs on a Linux VPS, spends $0, delegates to local subagents only. TinCan and other-vendor workers arrive in v0.2. Design rationale: `docs/workhorse-harness-design.md`.
+A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gate/router/ledger, and one provider-neutral model interface. Runs on a Linux VPS, spends $0, delegates to local subagents only. **No model provider, model or platform is hardcoded anywhere.** TinCan and other-vendor workers arrive in v0.2. Design rationale: `docs/workhorse-harness-design.md`.
 
-**Evidence level:** the Python core and file structure are unit-tested (26 tests, run on Windows, Python 3.14). The agent behavior under the skills has **not** been tested on any model yet. Nothing has been installed on your VPS.
+**Evidence level:** the Python core, the provider adapters (against a local fake server) and the no-hardcoding rule are unit-tested (40 tests, run on Windows, Python 3.14). No real provider endpoint has been called. The agent behavior under the skills has **not** been tested on any model yet. Nothing has been installed on your VPS.
 
 ## What is in the box
 
@@ -11,7 +11,9 @@ A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gat
 | `AGENTS.md` | Core prompt and the 10 hard rules |
 | `skills/` | 6 skills: intake, route, verify, approval-gate, lead-getter, content-repurposing |
 | `config/routing.json` | Executors, cost classes, limits. `max_usd_per_day: 0` lives here |
-| `tools/workhorse.py` | contract-check, route, gate, ledger-add, ledger-summary, selftest |
+| `config/providers.json` | Provider profiles: adapter, endpoint, model, key variable name, cost class |
+| `tools/providers.py` | The one adapter interface: `chat_completions`, `messages_api`, `command`, `mock` |
+| `tools/workhorse.py` | contract-check, route, gate, ledger-add, ledger-summary, provider-list, provider-check, ask, selftest |
 | `tests/`, `examples/` | unittest suite; synthetic contract and transcript |
 
 ## Quick start (any machine, no dependencies)
@@ -24,13 +26,37 @@ python workhorse/tools/workhorse.py route workhorse/examples/contract_repurpose.
 python workhorse/tools/workhorse.py gate --action send --cost-class subscription   # exits 2: needs owner approval
 ```
 
+## Switching provider or model (no code change)
+
+Provider choice is a profile name in `config/providers.json`, picked by environment variable:
+
+```bash
+python workhorse/tools/workhorse.py provider-list                      # shows the active profile
+WORKHORSE_PROVIDER=api-a python workhorse/tools/workhorse.py provider-check
+WORKHORSE_PROVIDER=api-a WORKHORSE_MODEL=<model-id> python workhorse/tools/workhorse.py ask --prompt "ping"
+```
+
+| You want | Adapter | Set in the profile (or env override) |
+|---|---|---|
+| Any endpoint that speaks the common chat-completions shape (hosted gateways, aggregators, self-hosted servers) | `chat_completions` | `base_url`, `model`, `api_key_env` |
+| Any endpoint that speaks the messages shape | `messages_api` | `base_url`, `model`, `api_key_env`, `auth_header`, `auth_scheme`, `extra_headers` |
+| Any agent CLI that reads a prompt on stdin and prints a reply | `command` | `command` (argv list, `{model}` placeholder), `model` |
+| Offline dry-run | `mock` | nothing |
+
+Rules for switching:
+1. Replace every `YOUR-*` placeholder in the profile (or use `WORKHORSE_BASE_URL` / `WORKHORSE_MODEL`). `provider-check` fails until you do.
+2. Set the key through your secret manager (`infisical run --env=<env> -- ...`) in the variable named by `api_key_env`. The key value never goes in the config.
+3. Set `cost_class` honestly: `free`, `subscription` or `paid`. At the $0 cap, `paid` profiles are refused and approval cannot override it. Raising the cap is your edit of `max_usd_per_day` in `config/routing.json`.
+4. A cloud endpoint, even a free one, receives whatever prompt you send. Use a `local` profile for client data you do not want to leave the VPS.
+5. Add a new provider by adding a profile. Only a new wire format needs a new adapter in `providers.py`.
+
 ## VPS setup (untested; I have no access to your VPS)
 
 1. Needs Python 3.10+ (tool is stdlib only) and git. Clone the repo onto the VPS.
-2. Run the quick start above. Expect `selftest: pass` and 26 tests OK. If not, stop and send me the output.
-3. Pick the agent runtime that will read `AGENTS.md` and `skills/`. Use one you already pay for (subscription login) so spend stays at $0. For Claude Code: copy or symlink `workhorse/skills/*` to `~/.claude/skills/` and start it inside the repo so it reads `workhorse/AGENTS.md`.
+2. Run the quick start above. Expect `selftest: pass` and 40 tests OK. If not, stop and send me the output.
+3. Pick the agent runtime that will read `AGENTS.md` and `skills/`. Use one you already pay for (subscription login) so spend stays at $0. Point it at `workhorse/AGENTS.md` as the core prompt and `workhorse/skills/` as its skills folder, using that runtime's own setting for each. Which runtime and which model it uses is your choice and lives outside this repo.
 4. Secrets: put them in Infisical and start the agent with `infisical run --env=<env> -- <agent command>`. Never create `.env` files with values. Use a machine identity stored in a root-only (chmod 600) file outside the repo.
-5. Optional, for the free `open-source-vps` executor: run a self-hosted model (for example Ollama) on the VPS, then set `"available": true` for that executor in `config/routing.json`. Do this only after you confirm the VPS can handle the model size.
+5. Optional, for the free `local-model-worker` executor: run any self-hosted model server on the VPS, point the `local` profile at it, then set `"available": true` for that executor in `config/routing.json`. Do this only after you confirm the VPS can handle the model size.
 6. First real use: run `examples/contract_repurpose.json` end to end with the agent. Check it drafts but does not publish. Log the outcome with `ledger-add`.
 
 ## Rollback

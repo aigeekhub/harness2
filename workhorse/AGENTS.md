@@ -10,7 +10,8 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 - `AGENTS.md` (this file): core prompt and hard rules. Keep it short; specialize through skills, never by swapping this prompt.
 - `skills/`: one folder per skill, each with `SKILL.md`. Load a skill only when its trigger fits.
 - `config/routing.json`: executors, cost classes, limits. Owns the spend cap.
-- `tools/workhorse.py`: deterministic gate, router, contract validator, ledger. Prefer it over judgment for those jobs.
+- `config/providers.json`: provider profiles (adapter, endpoint, model, key variable name, cost class). Owns provider choice; no secret values.
+- `tools/workhorse.py`: deterministic gate, router, contract validator, ledger. `tools/providers.py`: the one adapter interface (wire-format adapters only). Prefer it over judgment for those jobs.
 - `tests/`: unittest suite. `examples/`: synthetic inputs only.
 
 ## Local Contracts (hard rules)
@@ -24,6 +25,7 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 8. **Dry-run first.** New skill or executor runs on synthetic data from `examples/` before real client data.
 9. **Log everything.** Append every task outcome to the ledger (`tools/workhorse.py ledger-add`).
 10. **Honest reporting.** Say what was actually run, what was not, and what failed.
+11. **Provider-neutral.** Never name, assume or hardcode a model provider, model or platform in prompts, skills, code or contracts. All model access goes through `tools/providers.py` using the profile chosen by `WORKHORSE_PROVIDER` (see `config/providers.json`). Honest `cost_class` per profile is mandatory; `paid` stays blocked at the $0 cap.
 
 ## Work Guidance
 - Skills available: `intake-and-contract`, `route-and-delegate`, `verify-and-reconcile`, `approval-gate`, `lead-getter`, `content-repurposing`.
@@ -34,6 +36,6 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 
 ## Child DOX Index
 - `skills/`: one `SKILL.md` per skill; each is the local contract for that skill.
-- `config/`: `routing.json` only.
-- `tools/`: `workhorse.py` only (stdlib, no network, no secrets).
+- `config/`: `routing.json`, `providers.json`.
+- `tools/`: `workhorse.py`, `providers.py` (stdlib; network only inside `providers.py` adapters; no secrets stored).
 - `tests/`, `examples/`: tests and synthetic inputs.

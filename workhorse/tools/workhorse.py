@@ -15,6 +15,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import providers  # noqa: E402  (sibling module; provider-neutral adapters)
+
 DEFAULT_CONFIG = ROOT / "config" / "routing.json"
 DEFAULT_LEDGER = ROOT / ".ledger" / "ledger.jsonl"
 
@@ -23,7 +27,7 @@ REQUIRED_FIELDS = (
     "skill", "limits", "approval_required_for", "return_format",
 )
 VALID_ORIGINS = ("owner", "cos")
-SAFE_ACTIONS = ("read", "draft", "write-local")
+SAFE_ACTIONS = ("read", "draft", "write-local", "model-call")
 COST_ORDER = {"free": 0, "subscription": 1, "paid": 2}
 
 SECRET_PATTERNS = (
@@ -88,7 +92,16 @@ def check_contract(contract: object, cfg: dict) -> list[str]:
     return errors
 
 
-def eligible(executor: dict, task_class: str, cfg: dict, blocked_ids: set[str]) -> str | None:
+def effective_cost_class(executor: dict, provider_cfg: dict | None) -> str:
+    """An executor bound to a provider profile takes that profile's cost class (single source of truth)."""
+    profile = executor.get("profile")
+    if profile and provider_cfg and profile in provider_cfg.get("profiles", {}):
+        return provider_cfg["profiles"][profile]["cost_class"]
+    return executor["cost_class"]
+
+
+def eligible(executor: dict, task_class: str, cfg: dict, blocked_ids: set[str],
+             provider_cfg: dict | None = None) -> str | None:
     """Return None if eligible, else the reason it is not."""
     if executor["id"] in blocked_ids:
         return "marked unavailable for this run"
@@ -96,19 +109,20 @@ def eligible(executor: dict, task_class: str, cfg: dict, blocked_ids: set[str]) 
         return "not available in this version/environment"
     if task_class not in executor["task_classes"]:
         return f"does not handle task class {task_class!r}"
-    if executor["cost_class"] == "paid" and cfg["limits"]["max_usd_per_day"] <= 0:
+    if effective_cost_class(executor, provider_cfg) == "paid" and cfg["limits"]["max_usd_per_day"] <= 0:
         return "paid executor blocked by $0 daily cap"
     return None
 
 
-def route(contract: dict, cfg: dict, unavailable: set[str] | None = None, depth: int = 1) -> dict:
+def route(contract: dict, cfg: dict, unavailable: set[str] | None = None, depth: int = 1,
+          provider_cfg: dict | None = None) -> dict:
     blocked_ids = set(unavailable or ())
     if depth > min(contract["limits"]["max_depth"], cfg["limits"]["max_depth"]):
         return {"status": "blocked", "reason": f"delegation depth {depth} exceeds limit"}
     skipped: dict[str, str] = {}
     candidates = []
     for ex in cfg["executors"]:
-        why = eligible(ex, contract["task_class"], cfg, blocked_ids)
+        why = eligible(ex, contract["task_class"], cfg, blocked_ids, provider_cfg)
         if why:
             skipped[ex["id"]] = why
         else:
@@ -116,10 +130,10 @@ def route(contract: dict, cfg: dict, unavailable: set[str] | None = None, depth:
     if not candidates:
         return {"status": "blocked", "reason": "no eligible executor", "skipped": skipped}
     hint = contract.get("executor_hint", "any")
-    candidates.sort(key=lambda e: COST_ORDER[e["cost_class"]])
+    candidates.sort(key=lambda e: COST_ORDER[effective_cost_class(e, provider_cfg)])
     chosen = next((e for e in candidates if e["id"] == hint), candidates[0])
     fallbacks = [e["id"] for e in candidates if e["id"] != chosen["id"]]
-    return {"status": "ok", "executor": chosen["id"], "cost_class": chosen["cost_class"],
+    return {"status": "ok", "executor": chosen["id"], "cost_class": effective_cost_class(chosen, provider_cfg),
             "fallbacks": fallbacks, "skipped": skipped}
 
 
@@ -160,6 +174,17 @@ def ledger_summary(path: Path = DEFAULT_LEDGER) -> dict:
     return out
 
 
+def ask(profile_name: str | None, prompt: str, system: str, approved_by: str | None,
+        cfg: dict, provider_cfg: dict, env: dict | None = None) -> dict:
+    """Run one model call through the cost gate and the neutral adapter interface."""
+    profile = providers.resolve_profile(provider_cfg, env, profile_name)
+    verdict = gate("model-call", profile["cost_class"], approved_by, cfg)
+    if not verdict["allowed"]:
+        return {"ok": False, "profile": profile["name"], "reason": verdict["reason"]}
+    reply = providers.complete(profile, prompt, system)
+    return {"ok": True, "profile": profile["name"], "adapter": profile["adapter"], "reply": reply}
+
+
 def _emit(obj: dict, ok: bool) -> int:
     print(json.dumps(obj, indent=2, ensure_ascii=False))
     return 0 if ok else 2
@@ -192,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     p.add_argument("--ledger", type=Path, default=DEFAULT_LEDGER)
+    p.add_argument("--providers", type=Path, default=providers.DEFAULT_PROVIDERS)
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("contract-check"); c.add_argument("contract", type=Path)
     r = sub.add_parser("route"); r.add_argument("contract", type=Path)
@@ -200,6 +226,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--cost-class", choices=sorted(COST_ORDER)); g.add_argument("--approved-by")
     a = sub.add_parser("ledger-add"); a.add_argument("entry", help="JSON object string")
     sub.add_parser("ledger-summary")
+    sub.add_parser("provider-list")
+    pc = sub.add_parser("provider-check"); pc.add_argument("--profile")
+    q = sub.add_parser("ask"); q.add_argument("--prompt", required=True); q.add_argument("--system", default="")
+    q.add_argument("--profile"); q.add_argument("--approved-by")
     sub.add_parser("selftest")
     args = p.parse_args(argv)
 
@@ -215,7 +245,8 @@ def main(argv: list[str] | None = None) -> int:
             problems = check_contract(contract, cfg)
             if problems:
                 return _emit({"status": "blocked", "reason": "invalid contract", "errors": problems}, False)
-            res = route(contract, cfg, set(args.unavailable), args.depth)
+            res = route(contract, cfg, set(args.unavailable), args.depth,
+                        providers.load_providers(args.providers))
             return _emit(res, res["status"] == "ok")
         if args.cmd == "gate":
             res = gate(args.action, args.cost_class, args.approved_by, cfg)
@@ -223,9 +254,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "ledger-add":
             ledger_add(json.loads(args.entry), args.ledger)
             return _emit({"ok": True}, True)
+        if args.cmd == "provider-list":
+            pcfg = providers.load_providers(args.providers)
+            active = providers.resolve_profile(pcfg)["name"]
+            return _emit({"active": active, "profiles": {
+                n: {"adapter": v["adapter"], "cost_class": v["cost_class"]} for n, v in pcfg["profiles"].items()}}, True)
+        if args.cmd == "provider-check":
+            profile = providers.resolve_profile(providers.load_providers(args.providers), None, args.profile)
+            problems = providers.validate_profile(profile)
+            return _emit({"profile": profile["name"], "ready": not problems, "errors": problems}, not problems)
+        if args.cmd == "ask":
+            res = ask(args.profile, args.prompt, args.system, args.approved_by, cfg,
+                      providers.load_providers(args.providers))
+            return _emit(res, res["ok"])
         if args.cmd == "ledger-summary":
             return _emit(ledger_summary(args.ledger), True)
-    except (OSError, ValueError, KeyError) as exc:
+    except (OSError, ValueError, KeyError, providers.ProviderError) as exc:
         print(f"error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 1
     return 1
