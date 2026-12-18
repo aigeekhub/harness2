@@ -8,7 +8,7 @@ A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gat
 
 | Path | Role |
 |---|---|
-| `AGENTS.md` | Core prompt and the 10 hard rules |
+| `AGENTS.md` | Core prompt and the 11 hard rules |
 | `skills/` | 6 skills: intake, route, verify, approval-gate, lead-getter, content-repurposing |
 | `config/routing.json` | Executors, cost classes, limits. `max_usd_per_day: 0` lives here |
 | `config/providers.json` | Provider profiles: adapter, endpoint, model, key variable name, cost class |
@@ -61,4 +61,4 @@ Rules for switching:
 
 ## Rollback
 
-v0.1 is the first version. When v0.2 ships, v0.1 stays in git tag `workhorse-v0.1`.
+Tag `workhorse-v0.1` marks the first, version, before the provider layer. Roll back with `git checkout workhorse-v0.1 -- workhorse`.
