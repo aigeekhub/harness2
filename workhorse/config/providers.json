@@ -1,0 +1,40 @@
+{
+  "version": "0.1.1",
+  "default": "dry-run",
+  "note": "Provider and model are settings, never code. Switch with WORKHORSE_PROVIDER=<profile> (and optionally WORKHORSE_MODEL / WORKHORSE_BASE_URL). cost_class must be honest: 'paid' is blocked while max_usd_per_day is 0.",
+  "profiles": {
+    "dry-run": {
+      "adapter": "mock",
+      "cost_class": "free"
+    },
+    "api-a": {
+      "adapter": "chat_completions",
+      "base_url": "https://YOUR-ENDPOINT/v1",
+      "model": "YOUR-MODEL-ID",
+      "api_key_env": "WORKHORSE_API_KEY_A",
+      "cost_class": "paid"
+    },
+    "api-b": {
+      "adapter": "messages_api",
+      "base_url": "https://YOUR-ENDPOINT/v1",
+      "model": "YOUR-MODEL-ID",
+      "api_key_env": "WORKHORSE_API_KEY_B",
+      "auth_header": "x-api-key",
+      "auth_scheme": "",
+      "extra_headers": {"YOUR-VERSION-HEADER": "YOUR-VERSION"},
+      "cost_class": "paid"
+    },
+    "local": {
+      "adapter": "chat_completions",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "model": "YOUR-LOCAL-MODEL",
+      "cost_class": "free"
+    },
+    "cli-agent": {
+      "adapter": "command",
+      "command": ["YOUR-AGENT-CLI", "--model", "{model}"],
+      "model": "YOUR-MODEL-ID",
+      "cost_class": "subscription"
+    }
+  }
+}

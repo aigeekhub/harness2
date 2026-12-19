@@ -1,0 +1,18 @@
+{
+  "id": "t-example-001",
+  "origin": "owner",
+  "goal": "Turn the synthetic transcript into a LinkedIn draft, a newsletter draft and a claim-check list.",
+  "inputs": ["workhorse/examples/transcript_sample.txt"],
+  "pass_criteria": [
+    "Every draft traces to an idea in the transcript via the repurposing map",
+    "No statistic or quote appears that is absent from the transcript",
+    "Claims needing verification are listed in claim-check.md",
+    "Nothing is published or sent"
+  ],
+  "task_class": "drafting",
+  "skill": "content-repurposing",
+  "executor_hint": "any",
+  "limits": {"max_depth": 2, "max_retries": 2, "max_minutes": 30, "max_usd": 0},
+  "approval_required_for": ["publish"],
+  "return_format": "files in outputs/ plus a one-paragraph summary and confidence"
+}
