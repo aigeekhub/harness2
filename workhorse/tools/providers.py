@@ -8,7 +8,8 @@ endpoint, model id, header and key variable name comes from `config/providers.js
 Adapters
     chat_completions  POST {base_url}/chat/completions, JSON body with a `messages` list
     messages_api      POST {base_url}/messages, JSON body with `system` + `messages`
-    command           run a configured argv; prompt on stdin, reply on stdout
+    command           run a configured argv; prompt on stdin, reply on stdout; optional
+                      {model} and {system} placeholders in argv
     mock              offline echo, for dry-runs and tests
 """
 
@@ -39,9 +40,24 @@ class ProviderError(Exception):
     """Configuration, transport or response problem. Never contains a secret."""
 
 
-def load_providers(path: Path = DEFAULT_PROVIDERS) -> dict:
-    with Path(path).open(encoding="utf-8") as fh:
-        return json.load(fh)
+def load_providers(path: Path = DEFAULT_PROVIDERS, overlay: bool = True) -> dict:
+    """Load the shipped profiles, then merge `<name>.local.json` beside it if present.
+
+    The overlay is git-ignored and machine-specific: it is where a real endpoint, CLI or
+    model for this machine lives, so the committed config stays free of provider names.
+    Overlay profiles replace same-named profiles; an overlay `default` replaces the default.
+    """
+    path = Path(path)
+    with path.open(encoding="utf-8") as fh:
+        cfg = json.load(fh)
+    local = path.with_name(path.stem + ".local.json")
+    if overlay and local.is_file():
+        with local.open(encoding="utf-8") as fh:
+            extra = json.load(fh)
+        cfg["profiles"] = {**cfg.get("profiles", {}), **extra.get("profiles", {})}
+        if extra.get("default"):
+            cfg["default"] = extra["default"]
+    return cfg
 
 
 def resolve_profile(cfg: dict, env: Mapping[str, str] | None = None, name: str | None = None) -> dict:
@@ -133,8 +149,13 @@ def _messages_api(profile: dict, system: str, messages: list[dict], timeout: int
 
 
 def _command(profile: dict, system: str, messages: list[dict], timeout: int) -> str:
-    argv = [a.replace("{model}", str(profile.get("model", ""))) for a in profile["command"]]
-    prompt = (system + "\n\n" if system else "") + "\n\n".join(m["content"] for m in messages)
+    uses_system_slot = any("{system}" in a for a in profile["command"])
+    argv = [a.replace("{model}", str(profile.get("model", ""))).replace("{system}", system)
+            for a in profile["command"]]
+    # With a {system} slot the system text travels as its own argument; otherwise it is
+    # folded into the prompt, which a model may weigh less than a real system role.
+    prefix = system + "\n\n" if system and not uses_system_slot else ""
+    prompt = prefix + "\n\n".join(m["content"] for m in messages)
     try:
         done = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, check=False)  # noqa: S603
     except (OSError, subprocess.TimeoutExpired) as exc:

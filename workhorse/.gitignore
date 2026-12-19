@@ -1,2 +1,3 @@
 .ledger/
 __pycache__/
+config/providers.local.json

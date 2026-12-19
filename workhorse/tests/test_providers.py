@@ -21,7 +21,7 @@ import providers as pv  # noqa: E402
 import workhorse as wh  # noqa: E402
 
 CFG = wh.load_config()
-PCFG = pv.load_providers()
+PCFG = pv.load_providers(overlay=False)  # hermetic: ignore any machine-local overlay
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -103,6 +103,13 @@ class SwapTests(unittest.TestCase):
         res = self.ask({"WORKHORSE_PROVIDER": "cli-agent"})
         self.assertEqual(res["reply"], "cli:m-cli:ping")
 
+    def test_command_adapter_system_slot(self) -> None:
+        self.cfg["profiles"]["cli-agent"].update(
+            command=[sys.executable, "-c", "import sys;print('sys='+sys.argv[1]+' in='+sys.stdin.read().strip())", "{system}"],
+            model="m")
+        res = self.ask({"WORKHORSE_PROVIDER": "cli-agent"})
+        self.assertEqual(res["reply"], "sys=sys in=ping")
+
     def test_same_function_different_backends(self) -> None:
         a = self.ask({"WORKHORSE_PROVIDER": "api-a", "WORKHORSE_API_KEY_A": "k"})["reply"]
         b = self.ask({"WORKHORSE_PROVIDER": "api-b", "WORKHORSE_API_KEY_B": "k"})["reply"]
@@ -154,10 +161,27 @@ DENYLIST = re.compile(
     r"deepseek|\bmuse\b|vertex|bedrock|cohere|\bxai\b", re.I)
 
 
+class OverlayTests(unittest.TestCase):
+    def test_local_overlay_adds_profile_and_default(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / "providers.json"
+            base.write_text(json.dumps({"default": "a", "profiles": {"a": {"adapter": "mock", "cost_class": "free"}}}))
+            (Path(tmp) / "providers.local.json").write_text(json.dumps(
+                {"default": "b", "profiles": {"b": {"adapter": "mock", "cost_class": "subscription"}}}))
+            merged = pv.load_providers(base)
+            self.assertEqual(sorted(merged["profiles"]), ["a", "b"])
+            self.assertEqual(merged["default"], "b")
+            self.assertEqual(pv.load_providers(base, overlay=False)["default"], "a")
+
+    def test_local_overlay_is_gitignored(self) -> None:
+        self.assertIn("providers.local.json", (ROOT / ".gitignore").read_text(encoding="utf-8"))
+
+
 class NoHardcodedProviderTests(unittest.TestCase):
     def test_no_provider_names_in_prompts_skills_code_or_config(self) -> None:
         targets = [ROOT / "AGENTS.md", *sorted((ROOT / "skills").rglob("*.md")),
-                   *sorted((ROOT / "tools").glob("*.py")), *sorted((ROOT / "config").glob("*.json")),
+                   *sorted((ROOT / "tools").glob("*.py")), *sorted(f for f in (ROOT / "config").glob("*.json") if not f.name.endswith(".local.json")),
                    *sorted((ROOT / "examples").glob("*"))]
         hits = [f"{f.relative_to(ROOT)}: {m.group(0)}" for f in targets
                 for m in DENYLIST.finditer(f.read_text(encoding="utf-8"))]

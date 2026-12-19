@@ -1,5 +1,12 @@
 # Workhorse changelog
 
+## 0.1.2 (2026-12-19), Draft
+- First live check, owner-approved: `command` adapter against a subscription-backed agent CLI, $0. Passed (token round-trip, 4.5 s).
+- Added git-ignored `config/providers.local.json` overlay (merged over `providers.json`) so machine-specific profiles never enter the repo.
+- `command` adapter gains a `{system}` argv placeholder. Without it a system instruction folded into stdin lost to an injection-style user prompt in the live test; with it the system role held.
+- Documented the isolation flags needed when the CLI is started from inside another agent session (it hung >120 s with defaults).
+- 43 unit tests (+3). Not tested: VPS, other CLIs, network API endpoints.
+
 ## 0.1.1 (2026-12-17), Draft
 - Owner requirement: no provider hardcoded anywhere. Added `tools/providers.py` (one adapter interface, four wire-format adapters) and `config/providers.json` (profiles). Provider, model and endpoint are chosen by `WORKHORSE_PROVIDER`, `WORKHORSE_MODEL`, `WORKHORSE_BASE_URL` or the profile.
 - New CLI commands: `provider-list`, `provider-check`, `ask`. Every `ask` goes through the cost gate; `paid` profiles stay blocked at the $0 cap.
