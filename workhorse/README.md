@@ -1,8 +1,8 @@
-# Workhorse Harness v0.1.2 (Draft)
+# Workhorse Harness v0.2.0 (Draft)
 
 A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gate/router/ledger, and one provider-neutral model interface. Runs on a Linux VPS, spends $0, delegates to local subagents only. **No model provider, model or platform is hardcoded anywhere.** TinCan and other-vendor workers arrive in v0.2. Design rationale: `docs/workhorse-harness-design.md`.
 
-**Evidence level:** the Python core, the provider adapters (against a local fake server) and the no-hardcoding rule are unit-tested (43 tests, run on Windows, Python 3.14). One live check passed through a subscription-backed agent CLI (see below); no network API endpoint has been called. The agent behavior under the skills has **not** been tested on any model yet. Nothing has been installed on your VPS.
+**Evidence level:** the Python core, the provider adapters (against a local fake server) and the no-hardcoding rule are unit-tested (60 tests, run on Windows, Python 3.14). One live check passed through a subscription-backed agent CLI (see below); no network API endpoint has been called. The agent behavior under the skills has **not** been tested on any model yet. Nothing has been installed on your VPS.
 
 ## What is in the box
 
@@ -13,6 +13,7 @@ A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gat
 | `config/routing.json` | Executors, cost classes, limits. `max_usd_per_day: 0` lives here |
 | `config/providers.json` | Provider profiles: adapter, endpoint, model, key variable name, cost class |
 | `tools/providers.py` | The one adapter interface: `chat_completions`, `messages_api`, `command`, `mock` |
+| `tools/delegate.py` | v0.2 worker delegation: loopback transport (offline) and a real-transport stub that fails closed |
 | `tools/workhorse.py` | contract-check, route, gate, ledger-add, ledger-summary, provider-list, provider-check, ask, selftest |
 | `tests/`, `examples/` | unittest suite; synthetic contract and transcript |
 
@@ -51,6 +52,24 @@ Rules for switching:
 5. Machine-specific profiles (a real CLI, endpoint or model) go in `config/providers.local.json`. It is git-ignored and merged over `providers.json`, so the committed config stays free of provider names. It may also set `default`.
 6. Add a new provider by adding a profile. Only a new wire format needs a new adapter in `providers.py`.
 
+## v0.2: worker delegation (offline-verified only)
+
+`tools/delegate.py` sends a task contract to one out-of-process worker and returns a structured result. What is built and tested:
+- Worker must show `Available` before anything is sent. Otherwise: `fallback`, nothing sent.
+- Leaving this host is the `delegate-out` action: it needs `--approved-by owner`. A worker cannot approve.
+- Contracts containing secret-like text are refused before sending.
+- Only replies from `allow_senders` count. Others are dropped and counted.
+- A reply must be JSON with `status` (`done`/`blocked`), `summary`, optional `files`. It is returned flagged `untrusted`; text inside it is never acted on.
+- Retries are capped by the contract and config (default 2). Every exit is a structured result.
+- Shipped workers are `available: false` with `YOUR-*` placeholders, so nothing is contacted by default.
+
+**Not built:** the real hosted transport. `UnverifiedTincanTransport` raises until its behaviour is verified against the live service, which sends data to a third party and needs your explicit approval.
+
+```bash
+python workhorse/tools/delegate.py workhorse/examples/contract_repurpose.json                    # loopback dry-run
+python workhorse/tools/delegate.py workhorse/examples/contract_repurpose.json --transport tincan  # fails closed
+```
+
 ## Live check result (2026-12-19)
 
 One profile in a git-ignored `providers.local.json` pointed the `command` adapter at an agent CLI on an existing subscription (cost class `subscription`, $0 marginal). Findings:
@@ -62,7 +81,7 @@ One profile in a git-ignored `providers.local.json` pointed the `command` adapte
 ## VPS setup (untested; I have no access to your VPS)
 
 1. Needs Python 3.10+ (tool is stdlib only) and git. Clone the repo onto the VPS.
-2. Run the quick start above. Expect `selftest: pass` and 43 tests OK. If not, stop and send me the output.
+2. Run the quick start above. Expect `selftest: pass` and 60 tests OK. If not, stop and send me the output.
 3. Pick the agent runtime that will read `AGENTS.md` and `skills/`. Use one you already pay for (subscription login) so spend stays at $0. Point it at `workhorse/AGENTS.md` as the core prompt and `workhorse/skills/` as its skills folder, using that runtime's own setting for each. Which runtime and which model it uses is your choice and lives outside this repo.
 4. Secrets: put them in Infisical and start the agent with `infisical run --env=<env> -- <agent command>`. Never create `.env` files with values. Use a machine identity stored in a root-only (chmod 600) file outside the repo.
 5. Optional, for the free `local-model-worker` executor: run any self-hosted model server on the VPS, point the `local` profile at it, then set `"available": true` for that executor in `config/routing.json`. Do this only after you confirm the VPS can handle the model size.

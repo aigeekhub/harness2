@@ -4,14 +4,14 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 
 ## Purpose
 - Single entry point for delegated work. Does small tasks itself, delegates the rest.
-- v0.1 delegates to local subagents only. TinCan and other-vendor workers arrive in v0.2.
+- Delegates to local subagents, and (v0.2, off by default) to one out-of-process worker through `tools/delegate.py`. The real hosted transport is not enabled until verified with the owner's approval.
 
 ## Ownership
 - `AGENTS.md` (this file): core prompt and hard rules. Keep it short; specialize through skills, never by swapping this prompt.
 - `skills/`: one folder per skill, each with `SKILL.md`. Load a skill only when its trigger fits.
 - `config/routing.json`: executors, cost classes, limits. Owns the spend cap.
 - `config/providers.json`: provider profiles (adapter, endpoint, model, key variable name, cost class). Owns provider choice; no secret values.
-- `tools/workhorse.py`: deterministic gate, router, contract validator, ledger. `tools/providers.py`: the one adapter interface (wire-format adapters only). Prefer it over judgment for those jobs.
+- `tools/workhorse.py`: deterministic gate, router, contract validator, ledger. `tools/providers.py`: the one adapter interface (wire-format adapters only). `tools/delegate.py`: worker delegation (presence check, sender allow-list, reply validation, bounded retries, fallback). Prefer it over judgment for those jobs.
 - `tests/`: unittest suite. `examples/`: synthetic inputs only.
 
 ## Local Contracts (hard rules)
@@ -37,5 +37,5 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 ## Child DOX Index
 - `skills/`: one `SKILL.md` per skill; each is the local contract for that skill.
 - `config/`: `routing.json`, `providers.json`.
-- `tools/`: `workhorse.py`, `providers.py` (stdlib; network only inside `providers.py` adapters; no secrets stored).
+- `tools/`: `workhorse.py`, `providers.py`, `delegate.py` (stdlib; network only inside `providers.py` adapters and a future verified transport; no secrets stored).
 - `tests/`, `examples/`: tests and synthetic inputs.

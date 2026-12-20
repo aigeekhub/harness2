@@ -1,5 +1,11 @@
 # Workhorse changelog
 
+## 0.2.0 (2026-12-20), Draft
+- Owner-approved (typed "GO"). Added `tools/delegate.py`: transport interface, loopback transport, fail-closed real-transport stub, presence check, sender allow-list, reply validation, bounded retries, fallback.
+- New approval action `delegate-out` for anything that leaves this host. Worker executors ship disabled with placeholders.
+- Tests: 17 new (worker offline, injection text in reply, unlisted sender, invalid reply, retry bound, secrets, paid blocked, approval). 60 total pass.
+- Not done: any contact with the hosted service; real worker wake path; cross-model disagreement handling (v0.3).
+
 ## 0.1.2 (2026-12-19), Draft
 - First live check, owner-approved: `command` adapter against a subscription-backed agent CLI, $0. Passed (token round-trip, 4.5 s).
 - Added git-ignored `config/providers.local.json` overlay (merged over `providers.json`) so machine-specific profiles never enter the repo.
