@@ -1,0 +1,108 @@
+{
+  "version": "0.2.0",
+  "limits": {
+    "max_usd_per_day": 0,
+    "max_usd_per_task": 0,
+    "max_depth": 2,
+    "max_retries": 2,
+    "max_minutes": 30
+  },
+  "approval_actions": [
+    "send",
+    "publish",
+    "spend",
+    "delete",
+    "live-system-change",
+    "delegate-out"
+  ],
+  "cost_classes": {
+    "free": "No marginal cost (self-hosted or open-source model, local script)",
+    "subscription": "Covered by an existing flat subscription or free tier; no per-call bill",
+    "paid": "Per-call API billing. Blocked while max_usd_per_day is 0"
+  },
+  "executors": [
+    {
+      "id": "self",
+      "kind": "self",
+      "cost_class": "subscription",
+      "task_classes": [
+        "intake",
+        "drafting",
+        "summarizing",
+        "planning"
+      ],
+      "available": true
+    },
+    {
+      "id": "local-subagent",
+      "kind": "subagent",
+      "cost_class": "subscription",
+      "task_classes": [
+        "drafting",
+        "research",
+        "summarizing",
+        "verification"
+      ],
+      "available": true
+    },
+    {
+      "id": "local-model-worker",
+      "kind": "api-worker",
+      "profile": "local",
+      "cost_class": "free",
+      "task_classes": [
+        "drafting",
+        "summarizing",
+        "bulk"
+      ],
+      "available": false,
+      "note": "Enable once the profile named in `profile` points at a running model"
+    },
+    {
+      "id": "tincan-code-worker",
+      "kind": "tincan",
+      "cost_class": "subscription",
+      "task_classes": [
+        "code"
+      ],
+      "available": false,
+      "note": "Needs owner-approved live verification; set room, agent_id, allow_senders, then available=true",
+      "room": "YOUR-ROOM",
+      "agent_id": "YOUR-TINCAN-CODE-WORKER-ID",
+      "egress": true,
+      "allow_senders": [
+        "YOUR-TINCAN-CODE-WORKER-ID"
+      ]
+    },
+    {
+      "id": "tincan-research-worker",
+      "kind": "tincan",
+      "cost_class": "subscription",
+      "task_classes": [
+        "research",
+        "summarizing"
+      ],
+      "available": false,
+      "note": "Needs owner-approved live verification; set room, agent_id, allow_senders, then available=true",
+      "room": "YOUR-ROOM",
+      "agent_id": "YOUR-TINCAN-RESEARCH-WORKER-ID",
+      "egress": true,
+      "allow_senders": [
+        "YOUR-TINCAN-RESEARCH-WORKER-ID"
+      ]
+    },
+    {
+      "id": "paid-api-worker",
+      "kind": "api-worker",
+      "profile": "api-a",
+      "cost_class": "paid",
+      "task_classes": [
+        "drafting",
+        "summarizing",
+        "bulk"
+      ],
+      "available": false,
+      "note": "Blocked by the $0 cap"
+    }
+  ]
+}
