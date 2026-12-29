@@ -1,5 +1,13 @@
 # Workhorse changelog
 
+## 0.4.0 (2026-12-29), Draft
+- Added the VPS maintainer: `tools/vps.py`, `config/vps.json`, `skills/vps-maintainer`, `scripts/vps.ps1`. One plain-language request in, a cited report out (answer, findings, proposed actions, needs-approval, not-checked).
+- Safety by construction: only named read-only probes run, each checked by an allow-list in code (no writes, restarts, installs, secret paths, unlisted sudo). The model gets text only; nothing it writes is executed. Changes stay proposals for the owner.
+- Optional `config/vps-sudoers.example`: four fixed read-only root commands. Not installed; probes needing it report `skipped` until the owner installs it.
+- Live check, owner's server, read-only, $0 (subscription CLI profile): health plus the agent-CLI sandbox failure. Root cause found: Ubuntu 24.04 AppArmor user-namespace restriction blocks bubblewrap. Fix proposed, not applied.
+- Tests: new offline suite for the maintainer; 80 total, all pass. Bug found and fixed by the live run: Windows text mode sent CRLF to the remote shell, so every probe came back empty.
+- Not done: any change on the server; narrow sudo install; running probes as a scheduled health check; a verified second party for reports.
+
 ## 0.3.0 (2026-12-29), Draft
 - `tools/job.py repurpose <file|->`: one command for a draft-only content job. Checks the contract and cost gate, saves drafts to git-ignored `outputs/`, writes the ledger (`drafted`, unverified).
 - `scripts/wh.ps1`: run a job from a Windows PC and bring the drafts back.

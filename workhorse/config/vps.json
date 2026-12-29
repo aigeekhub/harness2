@@ -1,0 +1,94 @@
+{
+  "version": "0.1.0",
+  "note": "Read-only probes only. Every probe is checked by tools/vps.py against an allow-list before it can run. Probes marked needs_sudo only work after the owner installs the narrow sudo file (config/vps-sudoers.example); without it they report 'skipped'.",
+  "host": "187.77.15.161",
+  "user": "workhorse",
+  "key": "~/.ssh/id_ed25519_workhorse",
+  "connect_timeout_s": 15,
+  "probe_timeout_s": 20,
+  "max_probe_bytes": 12000,
+  "default_probes": ["identity", "disk", "memory", "services", "listeners", "updates", "app-service", "sudo-state"],
+  "probes": {
+    "identity": {
+      "about": "Who we are on the server, uptime, OS, kernel, clock.",
+      "cmd": "id; hostname; uptime; lsb_release -ds; uname -r; date -u"
+    },
+    "disk": {
+      "about": "Disk and inode usage.",
+      "cmd": "df -hT -x tmpfs -x devtmpfs; echo; df -i /"
+    },
+    "memory": {
+      "about": "Memory, swap, top memory users.",
+      "cmd": "free -h; echo; ps -eo pid,user,%mem,%cpu,comm --sort=-%mem | head -8"
+    },
+    "services": {
+      "about": "Running services and any failed units.",
+      "cmd": "systemctl list-units --type=service --state=running --no-legend --no-pager | awk '{print $1}'; echo '--- failed:'; systemctl --failed --no-legend --no-pager"
+    },
+    "listeners": {
+      "about": "What is listening on which port (no process names).",
+      "cmd": "ss -tuln"
+    },
+    "updates": {
+      "about": "Pending package updates, reboot-required flag, unattended-upgrades state.",
+      "cmd": "apt list --upgradable 2>/dev/null | head -30; echo '--- reboot flag:'; ls /var/run/reboot-required 2>&1; cat /var/run/reboot-required.pkgs 2>/dev/null; echo '--- unattended-upgrades:'; systemctl is-active unattended-upgrades"
+    },
+    "app-service": {
+      "about": "The Cloudroom service: state, restarts, whether its port answers (a 401 means up and protected).",
+      "cmd": "systemctl is-active cloudroom; systemctl show cloudroom -p ActiveEnterTimestamp -p NRestarts -p MainPID; curl -s -o /dev/null -w 'port 9840 http %{http_code}\\n' --max-time 5 http://127.0.0.1:9840/"
+    },
+    "sudo-state": {
+      "about": "Which narrow sudo commands this account has (none until the sudo file is installed).",
+      "cmd": "sudo -n -l 2>&1 | head -20"
+    },
+    "tailscale": {
+      "about": "Tailnet peers and serve status.",
+      "keywords": ["tailscale", "tailnet", "vpn", "network", "serve"],
+      "cmd": "tailscale status 2>&1 | head -15"
+    },
+    "ssh-config": {
+      "about": "Effective sshd settings from the config files (no keys).",
+      "keywords": ["ssh", "login", "password", "harden", "security", "root"],
+      "cmd": "grep -hvE '^[[:space:]]*(#|$)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf 2>&1 | head -40"
+    },
+    "users": {
+      "about": "Login accounts and who is in the sudo group.",
+      "keywords": ["user", "account", "sudo", "access", "security", "permission"],
+      "cmd": "getent group sudo; awk -F: '$3>=1000 && $7!~/nologin|false/ {print $1\":\"$7}' /etc/passwd; last -n 8 -a 2>&1 | head -10"
+    },
+    "agent-sandbox": {
+      "about": "Why a sandboxed agent CLI cannot start commands: user namespaces, AppArmor restriction, bubblewrap self-test (runs only 'true').",
+      "keywords": ["sandbox", "bwrap", "bubblewrap", "namespace", "agent", "cannot run", "initialize"],
+      "cmd": "echo -n 'apparmor_restrict_unprivileged_userns='; cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>&1; echo -n 'max_user_namespaces='; cat /proc/sys/user/max_user_namespaces 2>&1; command -v bwrap; bwrap --version 2>&1; bwrap --unshare-user --ro-bind / / true 2>&1 && echo 'bwrap user-ns: ok'; bwrap --unshare-all --ro-bind / / --dev /dev --proc /proc true 2>&1 && echo 'bwrap full: ok'; ls /etc/apparmor.d 2>&1 | grep -iE 'bwrap|bubblewrap|userns' || echo 'no bwrap apparmor profile'"
+    },
+    "workhorse-app": {
+      "about": "The Workhorse checkout on the server: branch, last commits, backups.",
+      "keywords": ["workhorse", "job", "backup", "repo", "git", "draft"],
+      "cmd": "cd ~/apps/harness2 && git status -sb | head -5; git log --oneline | head -3; ls ~/backups | tail -3"
+    },
+    "firewall": {
+      "about": "ufw rules.",
+      "keywords": ["firewall", "ufw", "port", "security"],
+      "needs_sudo": true,
+      "cmd": "sudo -n /usr/sbin/ufw status verbose"
+    },
+    "fail2ban": {
+      "about": "fail2ban ssh jail: failed and banned counts.",
+      "keywords": ["fail2ban", "ban", "brute", "attack", "security"],
+      "needs_sudo": true,
+      "cmd": "sudo -n /usr/bin/fail2ban-client status sshd"
+    },
+    "ssh-log": {
+      "about": "Recent sshd log lines (logins, failures).",
+      "keywords": ["ssh", "login", "failed", "attack", "security", "log"],
+      "needs_sudo": true,
+      "cmd": "sudo -n /usr/bin/journalctl -u ssh -n 50 --no-pager"
+    },
+    "errors": {
+      "about": "Recent system errors from the journal.",
+      "keywords": ["error", "crash", "broken", "log", "failed", "why"],
+      "needs_sudo": true,
+      "cmd": "sudo -n /usr/bin/journalctl -p err -n 40 --no-pager"
+    }
+  }
+}
