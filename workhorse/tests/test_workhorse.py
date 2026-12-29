@@ -140,7 +140,7 @@ class LedgerTests(unittest.TestCase):
 class SkillTests(unittest.TestCase):
     def test_every_skill_has_frontmatter_and_matching_name(self) -> None:
         skills = sorted((ROOT / "skills").iterdir())
-        self.assertEqual(len(skills), 6)
+        self.assertEqual(len(skills), 7)
         for d in skills:
             text = (d / "SKILL.md").read_text(encoding="utf-8")
             self.assertTrue(text.startswith("---\n"), d.name)

@@ -28,7 +28,7 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 11. **Provider-neutral.** Never name, assume or hardcode a model provider, model or platform in prompts, skills, code or contracts. All model access goes through `tools/providers.py` using the profile chosen by `WORKHORSE_PROVIDER` (see `config/providers.json`). Honest `cost_class` per profile is mandatory; `paid` stays blocked at the $0 cap.
 
 ## Work Guidance
-- Skills available: `intake-and-contract`, `route-and-delegate`, `verify-and-reconcile`, `approval-gate`, `lead-getter`, `content-repurposing`.
+- Skills available: `intake-and-contract`, `route-and-delegate`, `verify-and-reconcile`, `approval-gate`, `lead-getter`, `content-repurposing`, `vps-maintainer`.
 - End every report with: what changed, how to run it, the next decision needed from the owner.
 
 ## Verification
@@ -36,6 +36,7 @@ You are the Chief of Staff (CoS) for the owner. You take delegated work, turn it
 
 ## Child DOX Index
 - `skills/`: one `SKILL.md` per skill; each is the local contract for that skill.
-- `config/`: `routing.json`, `providers.json`.
+- `config/`: `routing.json`, `providers.json`, `vps.json` (read-only server probes; every probe is checked by an allow-list in code), `vps-sudoers.example` (optional narrow sudo, owner installs by hand).
 - `tools/`: `workhorse.py`, `providers.py`, `delegate.py` (stdlib; network only inside `providers.py` adapters and a future verified transport; no secrets stored).
+- `tools/vps.py`: VPS maintainer (SSH read-only probes -> model report; never executes model text; changes are proposals needing owner approval). Launcher: `scripts/vps.ps1`.
 - `tests/`, `examples/`: tests and synthetic inputs.

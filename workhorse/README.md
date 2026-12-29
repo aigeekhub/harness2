@@ -98,3 +98,23 @@ On the server: `python3 workhorse/tools/job.py repurpose <text-file>`
 From a Windows PC: `powershell -ExecutionPolicy Bypass -File workhorse\scripts\wh.ps1 <text-file>`
 
 Drafts are saved to `workhorse/outputs/<job-id>/` (git-ignored) and the ledger records the job as `drafted`. Nothing is published, and the drafts are not independently verified.
+
+
+## VPS maintainer (v0.4, Draft)
+
+Delegate anything about the server in plain words. It looks, reports, and proposes; it never changes the server.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File workhorse\scripts\vps.ps1 "is the server healthy?"
+```
+Needs `WORKHORSE_PROVIDER` set to a profile in your `config/providers.local.json` (the launcher defaults to `cli-live`). $0: subscription or free profiles only.
+
+**Power levels (least privilege)**
+1. *Look* (now, no sudo): disk, memory, services, updates, ports, Cloudroom, Tailscale, sandbox test.
+2. *Look deeper* (optional, owner installs once): `config/vps-sudoers.example` lets the `workhorse` account run four fixed read-only commands as root (ufw status, fail2ban status, two journal views). Extra arguments are refused. No shell, no systemctl, no apt. Install by hand with your sudo password: copy the file to `/etc/sudoers.d/workhorse-maintainer`, `sudo visudo -cf` it, `chmod 0440`, owner root.
+3. *Change* (always the owner): the maintainer writes exact commands, risk and rollback; you approve and run them. Cloudroom agents never get sudo or docker.
+Recommended with level 2: remove `workhorse` from the `sudo` group so it has no full-admin path at all.
+
+**Commands**: `vps.py ask "<request>"`, `vps.py probes`, `vps.py snapshot [probe...]` (raw output, no model). Reports land in `outputs/vps/<id>/` (git-ignored) and one line in the ledger.
+
+**Add a probe**: add it to `config/vps.json`; it must pass the allow-list or the tool refuses to start. Run `python -m unittest discover -s tests`.

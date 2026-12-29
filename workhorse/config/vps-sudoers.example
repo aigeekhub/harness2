@@ -1,0 +1,11 @@
+# OPTIONAL. Gives the maintainer account read-only root views, nothing else.
+# Not installed by Workhorse. The owner installs it once, by hand (see README, "Narrow sudo").
+# Target: /etc/sudoers.d/workhorse-maintainer   owner root:root   mode 0440
+# Check before install:  sudo visudo -cf <file>
+#
+# Rules: full paths, fixed arguments (extra arguments are refused), no wildcards, no shells,
+# no editors, no systemctl, no apt. Each line matches a probe in config/vps.json exactly.
+workhorse ALL=(root) NOPASSWD: /usr/sbin/ufw status verbose, \
+    /usr/bin/fail2ban-client status sshd, \
+    /usr/bin/journalctl -u ssh -n 50 --no-pager, \
+    /usr/bin/journalctl -p err -n 40 --no-pager
