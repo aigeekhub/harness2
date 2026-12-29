@@ -1,5 +1,11 @@
 # Workhorse changelog
 
+## 0.3.0 (2026-12-29), Draft
+- `tools/job.py repurpose <file|->`: one command for a draft-only content job. Checks the contract and cost gate, saves drafts to git-ignored `outputs/`, writes the ledger (`drafted`, unverified).
+- `scripts/wh.ps1`: run a job from a Windows PC and bring the drafts back.
+- Tests: 5 new.
+- Not done: independent verification of drafts; any publishing.
+
 ## 0.2.0 (2026-12-20), Draft
 - Owner-approved (typed "GO"). Added `tools/delegate.py`: transport interface, loopback transport, fail-closed real-transport stub, presence check, sender allow-list, reply validation, bounded retries, fallback.
 - New approval action `delegate-out` for anything that leaves this host. Worker executors ship disabled with placeholders.

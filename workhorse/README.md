@@ -1,4 +1,4 @@
-# Workhorse Harness v0.2.0 (Draft)
+# Workhorse Harness v0.3.0 (Draft)
 
 A Chief of Staff harness: one core prompt, on-demand skills, a deterministic gate/router/ledger, and one provider-neutral model interface. Runs on a Linux VPS, spends $0, delegates to local subagents only. **No model provider, model or platform is hardcoded anywhere.** TinCan and other-vendor workers arrive in v0.2. Design rationale: `docs/workhorse-harness-design.md`.
 
@@ -90,3 +90,11 @@ One profile in a git-ignored `providers.local.json` pointed the `command` adapte
 ## Rollback
 
 Tag `workhorse-v0.1` marks the first version, before the provider layer. Roll back with `git checkout workhorse-v0.1 -- workhorse`.
+
+## Run a content job (draft only)
+
+On the server: `python3 workhorse/tools/job.py repurpose <text-file>`
+
+From a Windows PC: `powershell -ExecutionPolicy Bypass -File workhorse\scripts\wh.ps1 <text-file>`
+
+Drafts are saved to `workhorse/outputs/<job-id>/` (git-ignored) and the ledger records the job as `drafted`. Nothing is published, and the drafts are not independently verified.
